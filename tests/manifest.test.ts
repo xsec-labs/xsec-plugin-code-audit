@@ -74,3 +74,14 @@ test("the five host methods of the background audit carry the capabilities Deskt
     assert.equal(methods[method]?.mcpTool, undefined, `${method} is a host method, not an MCP tool`);
   }
 });
+
+test("every host method capability and agent tool permission is declared in permissions", () => {
+  // The host parses the manifest and refuses a capability that permissions does not declare.
+  const permissions = manifest.extensions["com.xsec.desktop"].permissions as Record<string, { reason: string }>;
+  for (const [method, { capability }] of Object.entries(methods)) {
+    assert.ok(capability in permissions, `${method} uses ${capability}, which permissions does not declare`);
+  }
+  for (const [name, { permission }] of Object.entries(agentTools)) {
+    assert.ok(permission in permissions, `${name} uses ${permission}, which permissions does not declare`);
+  }
+});

@@ -29,6 +29,9 @@
         "workspace.project.read": {
           "reason": "读取当前项目，按项目归集审计运行"
         },
+        "workspace.project.write": {
+          "reason": "在当前项目里发起后台审计批次，并把已确认的漏洞写入项目漏洞"
+        },
         "workspace.session.read": {
           "reason": "读取当前会话，把审计面板与会话关联"
         },
