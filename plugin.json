@@ -11,11 +11,15 @@
     "com.xsec.desktop": {
       "schemaVersion": 3,
       "displayName": "代码审计",
+      "displayNameI18n": {
+        "en": "Code Audit",
+        "zh-CN": "代码审计"
+      },
       "publisher": "XSEC",
       "icon": "code",
       "engines": {
         "xsec": ">=0.1.0",
-        "pluginApi": "^1.8.0"
+        "pluginApi": "^2.0.0"
       },
       "entrypoints": {
         "frontend": "./com.xsec.desktop/frontend/index.js"
@@ -43,6 +47,12 @@
         },
         "workspace.panel.maximize": {
           "reason": "发现详情的专注模式"
+        },
+        "workspace.subagent.read": {
+          "reason": "读取后台审计批次与子代理状态"
+        },
+        "workspace.subagent.control": {
+          "reason": "启动与控制后台审计批次"
         },
         "filesystem.workspace.read": {
           "reason": "读取被审计目录里的源码文本（只读，不执行）"
@@ -118,21 +128,25 @@
             "mcpServer": "code-audit",
             "mcpTool": "code_audit_export"
           },
-          "xsec.workspace.tool.open": {
+          "host.workspace.tool.open": {
             "capability": "workspace.tool.open",
-            "binding": "context"
+            "binding": "session",
+            "timeoutClass": "short"
           },
-          "xsec.workspace.composer.path.add": {
+          "host.workspace.composer.insert": {
             "capability": "workspace.composer.write",
-            "binding": "context"
+            "binding": "session",
+            "timeoutClass": "short"
           },
-          "xsec.plugin.config.get": {
+          "host.config.get": {
             "capability": "pluginData.read",
-            "binding": "plugin"
+            "binding": "plugin",
+            "timeoutClass": "short"
           },
-          "xsec.plugin.config.set": {
+          "host.config.set": {
             "capability": "pluginData.write",
-            "binding": "plugin"
+            "binding": "plugin",
+            "timeoutClass": "short"
           },
           "xsec.code-audit.report.read": {
             "capability": "workspace.project.read",
@@ -140,37 +154,35 @@
             "mcpServer": "code-audit",
             "mcpTool": "code_audit_report_read"
           },
-          "xsec.workspace.composer.text.add": {
-            "capability": "workspace.composer.write",
-            "binding": "context"
-          },
-          "xsec.workspace.directory.pick": {
+          "host.dialog.pickDirectory": {
             "capability": "filesystem.workspace.read",
-            "binding": "context"
+            "binding": "session",
+            "timeoutClass": "interactiveDialog"
           },
-          "xsec.workspace.panel.maximize": {
+          "host.workspace.panel.maximize": {
             "capability": "workspace.panel.maximize",
-            "binding": "context"
+            "binding": "session",
+            "timeoutClass": "short"
           },
-          "xsec.code-audit.preview": {
-            "capability": "workspace.project.read",
-            "binding": "context"
+          "host.fs.list": {
+            "capability": "filesystem.workspace.read",
+            "binding": "session",
+            "timeoutClass": "short"
           },
-          "xsec.code-audit.start": {
-            "capability": "workspace.project.write",
-            "binding": "context"
+          "host.batch.create": {
+            "capability": "workspace.subagent.control",
+            "binding": "context",
+            "timeoutClass": "short"
           },
-          "xsec.code-audit.list": {
-            "capability": "workspace.project.read",
-            "binding": "context"
+          "host.batch.status": {
+            "capability": "workspace.subagent.read",
+            "binding": "context",
+            "timeoutClass": "short"
           },
-          "xsec.code-audit.get": {
-            "capability": "workspace.project.read",
-            "binding": "context"
-          },
-          "xsec.code-audit.control": {
-            "capability": "workspace.project.write",
-            "binding": "context"
+          "host.batch.advance": {
+            "capability": "workspace.subagent.control",
+            "binding": "context",
+            "timeoutClass": "longRunning"
           }
         }
       },

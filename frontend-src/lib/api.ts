@@ -124,10 +124,10 @@ export async function deleteRun(host: PluginHost, runId: string): Promise<void> 
 // ---- plugin settings (host-owned plugin config) ----
 
 export async function readConfig(host: PluginHost, key: string): Promise<unknown> {
-  const out = await host.request("xsec.plugin.config.get", { key });
+  const out = await host.request("host.config.get", { key });
   return isObject(out) ? out.value : undefined;
 }
 
 export async function writeConfig(host: PluginHost, key: string, value: unknown): Promise<void> {
-  await host.request("xsec.plugin.config.set", { key, value });
+  await host.request("host.config.set", { key, value });
 }
