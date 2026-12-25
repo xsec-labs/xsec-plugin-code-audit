@@ -19,8 +19,8 @@ function methods({ runs, current, findings = D.FINDINGS, units = D.UNITS, agents
     "xsec.code-audit.export": fn(`return wrap({ok:true,path:"/data/code-audit/runs/p1/invoice-api/run-3/exports/findings."+p.format,records:4,bytes:2048});`),
     "xsec.code-audit.finding.state.set": fn(`return wrap({ok:true,state:Object.assign({},D.findings[p.fingerprint].state,{user_decision:p.user_decision&&p.user_decision!=="none"?p.user_decision:undefined,fix_status:p.fix_status&&p.fix_status!=="none"?p.fix_status:undefined})});`),
     "xsec.code-audit.run.delete": fn(`return wrap({ok:true});`),
-    "xsec.plugin.config.get": fn(`return {value:D.config};`),
-    "xsec.plugin.config.set": fn(`return {ok:true};`),
+    "host.config.get": fn(`return {value:D.config};`),
+    "host.config.set": fn(`return {ok:true};`),
   };
 }
 

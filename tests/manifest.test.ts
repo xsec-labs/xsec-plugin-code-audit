@@ -20,12 +20,10 @@ test("every host method the frontend calls is declared in plugin.json", () => {
   const used = new Set<string>();
   for (const file of sources(join(process.cwd(), "frontend-src"))) {
     const text = readFileSync(file, "utf8");
-    for (const m of text.matchAll(/"(xsec\.(?:plugin|workspace)\.[a-z.-]+)"/g)) used.add(m[1]!);
+    for (const m of text.matchAll(/"(host\.[a-zA-Z0-9.-]+)"/g)) used.add(m[1]!);
     for (const m of text.matchAll(/call\(host, "([a-z.]+)"/g)) used.add(`xsec.code-audit.${m[1]}`);
   }
-  assert.ok(used.has("xsec.code-audit.report.read") && used.has("xsec.plugin.config.get"));
-  // The composer text method is feature-detected: Desktop does not offer it to plugins yet, so it is not declared.
-  used.delete("xsec.workspace.composer.text.add");
+  assert.ok(used.has("xsec.code-audit.report.read") && used.has("host.config.get"));
   for (const method of used) assert.ok(method in methods, `${method} is used by the frontend but not declared`);
 });
 
@@ -61,13 +59,12 @@ test("the background audit tools are declared, read-only ones for parent and sub
   }
 });
 
-test("the five host methods of the background audit carry the capabilities Desktop registers", () => {
+test("the host SDK v2 methods of the background audit carry the capabilities Desktop registers", () => {
   const expected: Record<string, string> = {
-    "xsec.code-audit.preview": "workspace.project.read",
-    "xsec.code-audit.start": "workspace.project.write",
-    "xsec.code-audit.list": "workspace.project.read",
-    "xsec.code-audit.get": "workspace.project.read",
-    "xsec.code-audit.control": "workspace.project.write",
+    "host.fs.list": "filesystem.workspace.read",
+    "host.batch.create": "workspace.subagent.control",
+    "host.batch.status": "workspace.subagent.read",
+    "host.batch.advance": "workspace.subagent.control",
   };
   for (const [method, capability] of Object.entries(expected)) {
     assert.equal(methods[method]?.capability, capability, method);

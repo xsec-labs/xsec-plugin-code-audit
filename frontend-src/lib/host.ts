@@ -49,7 +49,7 @@ export function copySync(text: string): boolean {
   } catch { return false; }
 }
 
-export const COMPOSER_TEXT_METHOD = "xsec.workspace.composer.text.add";
+export const COMPOSER_TEXT_METHOD = "host.workspace.composer.insert";
 
 // Desktop's own wording (broker codes and their Chinese messages) as well as the generic English phrasings.
 const METHOD_MISSING = /unsupported|not (mounted|implemented|declared|found|allowed|granted)|unknown|undeclared|no such|METHOD_(NOT_DECLARED|UNIMPLEMENTED|MISMATCH)|CAPABILITY_NOT_GRANTED|没有声明方法|没有对应的实现/i;
@@ -60,7 +60,7 @@ const METHOD_MISSING = /unsupported|not (mounted|implemented|declared|found|allo
  */
 export async function toConversation(host: PluginHost, text: string): Promise<SendResult> {
   try {
-    await host.request(COMPOSER_TEXT_METHOD, { text });
+    await host.request(COMPOSER_TEXT_METHOD, { kind: "text", text });
     return { kind: "sent" };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error ?? "");
@@ -68,8 +68,8 @@ export async function toConversation(host: PluginHost, text: string): Promise<Se
   }
 }
 
-export const DIRECTORY_PICK_METHOD = "xsec.workspace.directory.pick";
-export const PANEL_MAXIMIZE_METHOD = "xsec.workspace.panel.maximize";
+export const DIRECTORY_PICK_METHOD = "host.dialog.pickDirectory";
+export const PANEL_MAXIMIZE_METHOD = "host.workspace.panel.maximize";
 
 /** True when the host answered "that method does not exist" (an older Desktop), not when it refused this call. */
 export function hostLacksMethod(error: unknown): boolean {
