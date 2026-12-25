@@ -16,7 +16,7 @@ import (
 
 const (
 	// Version is the plugin sidecar's version, reported in serverInfo.
-	Version = "0.1.0"
+	Version = "0.2.0"
 
 	maxMessage       = 48 << 20
 	latestProtocol   = "2025-06-18"
