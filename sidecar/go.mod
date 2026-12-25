@@ -1,5 +1,8 @@
 module github.com/xsec-labs/xsec-plugin-code-audit/sidecar
 
-go 1.24
+go 1.27.3
 
-require golang.org/x/text v0.21.0
+require (
+	golang.org/x/sys v0.49.0
+	golang.org/x/text v0.43.0
+)

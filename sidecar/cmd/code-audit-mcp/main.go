@@ -9,10 +9,10 @@ import (
 	"os/signal"
 	"time"
 
-	"github.com/xsec-labs/xsec-plugin-code-audit/sidecar/internal/hostctx"
-	"github.com/xsec-labs/xsec-plugin-code-audit/sidecar/internal/mcp"
-	"github.com/xsec-labs/xsec-plugin-code-audit/sidecar/internal/store"
-	"github.com/xsec-labs/xsec-plugin-code-audit/sidecar/internal/tools"
+	"github.com/xsec-labs/xsec-plugin-code-audit/sidecar/internal/codeaudit/hostctx"
+	"github.com/xsec-labs/xsec-plugin-code-audit/sidecar/internal/codeaudit/mcp"
+	"github.com/xsec-labs/xsec-plugin-code-audit/sidecar/internal/codeaudit/store"
+	"github.com/xsec-labs/xsec-plugin-code-audit/sidecar/internal/codeaudit/tools"
 )
 
 func main() {
@@ -37,7 +37,7 @@ func run() error {
 	}
 	logf := func(format string, a ...any) { fmt.Fprintf(os.Stderr, "code-audit-mcp: "+format+"\n", a...) }
 	var resolver hostctx.Resolver = hostctx.Standalone{}
-	if ep := os.Getenv(hostctx.EndpointEnv); ep != "" {
+	if ep := hostctx.EndpointFromEnv(); ep != "" {
 		h, err := hostctx.NewHost(ep, func(s string) { logf("%s", s) })
 		if err != nil {
 			return err
