@@ -1,0 +1,27 @@
+name: Release plugin
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    uses: xsec-labs/xsec-plugins/.github/workflows/reusable-release-go-sidecar.yml@main
+    with:
+      plugin_id: "com.xsec.code-audit"
+      sidecar_cmd: "code-audit-mcp"
+      package_manager: "pnpm"
+      pnpm_version: "10.34.5"
+      build_command: "pnpm run build"
+    secrets:
+      XSEC_PLUGINS_DISPATCH_TOKEN: ${{ secrets.XSEC_PLUGINS_DISPATCH_TOKEN }}
