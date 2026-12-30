@@ -169,11 +169,6 @@
             "binding": "session",
             "timeoutClass": "short"
           },
-          "host.batch.create": {
-            "capability": "workspace.subagent.control",
-            "binding": "context",
-            "timeoutClass": "short"
-          },
           "host.batch.status": {
             "capability": "workspace.subagent.read",
             "binding": "context",
