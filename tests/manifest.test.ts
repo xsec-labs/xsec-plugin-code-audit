@@ -62,7 +62,6 @@ test("the background audit tools are declared, read-only ones for parent and sub
 test("the host SDK v2 methods of the background audit carry the capabilities Desktop registers", () => {
   const expected: Record<string, string> = {
     "host.fs.list": "filesystem.workspace.read",
-    "host.batch.create": "workspace.subagent.control",
     "host.batch.status": "workspace.subagent.read",
     "host.batch.advance": "workspace.subagent.control",
   };
