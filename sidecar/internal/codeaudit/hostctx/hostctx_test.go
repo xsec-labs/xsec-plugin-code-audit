@@ -12,7 +12,7 @@ func serve(t *testing.T, handler http.HandlerFunc) *Host {
 	t.Helper()
 	srv := httptest.NewServer(handler)
 	t.Cleanup(srv.Close)
-	h, err := NewHost(srv.URL+"/plugin-host-rpc", nil)
+	h, err := NewHost(srv.URL + "/plugin-host-rpc")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,19 +76,7 @@ func TestResolveRPCErrorFailsClosed(t *testing.T) {
 }
 
 func TestRemoteEndpointRefused(t *testing.T) {
-	if _, err := NewHost("http://example.com/plugin-host-rpc", nil); err == nil {
+	if _, err := NewHost("http://example.com/plugin-host-rpc"); err == nil {
 		t.Fatal("a non-loopback endpoint must be refused")
-	}
-}
-
-func TestEndpointFromEnvPrecedence(t *testing.T) {
-	t.Setenv(RPCURLEnv, "http://127.0.0.1:43123/plugin-host-rpc")
-	t.Setenv(EndpointEnv, "http://127.0.0.1:40000/plugin-host-rpc")
-	if got := EndpointFromEnv(); got != "http://127.0.0.1:43123/plugin-host-rpc" {
-		t.Fatalf("got %q, want primary XSEC_HOST_RPC_URL", got)
-	}
-	t.Setenv(RPCURLEnv, "")
-	if got := EndpointFromEnv(); got != "http://127.0.0.1:40000/plugin-host-rpc" {
-		t.Fatalf("got %q, want legacy XSEC_PLUGIN_HOST_RPC_ENDPOINT", got)
 	}
 }

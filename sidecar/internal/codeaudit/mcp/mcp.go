@@ -10,8 +10,8 @@ import (
 	"io"
 	"sync"
 
-	"github.com/xsec-labs/xsec-plugin-code-audit/sidecar/internal/codeaudit/hostctx"
 	"github.com/xsec-labs/xsec-plugin-code-audit/sidecar/internal/codeaudit/tools"
+	"github.com/xsec-labs/xsec-plugins/sdk/go/hostsdk"
 )
 
 const (
@@ -180,7 +180,7 @@ func (s *Server) handle(ctx context.Context, req *request) {
 			s.reply(req.ID, nil, &rpcError{Code: -32602, Message: "unknown tool " + p.Name})
 			return
 		}
-		handle, _ := p.Meta[hostctx.MetaKey].(string)
+		handle := hostsdk.Handle(p.Meta)
 		res := t.Invoke(ctx, s.Env, tools.Meta{ContextHandle: handle}, p.Arguments)
 		out := map[string]any{
 			"content": []map[string]any{{"type": "text", "text": res.Text}},
