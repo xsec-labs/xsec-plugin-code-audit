@@ -10,21 +10,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 	"time"
 
-	"github.com/xsec-labs/xsec-plugin-code-audit/sidecar/pkg/hostsdk"
+	"github.com/xsec-labs/xsec-plugins/sdk/go/hostsdk"
 )
 
 const (
-	// MetaKey carries the context handle in a request's _meta.
-	MetaKey = hostsdk.ContextHandleMetaKey
-	// RPCURLEnv names the primary Host SDK v2 RPC endpoint environment variable.
-	RPCURLEnv = hostsdk.EnvRPCURL
-	// EndpointEnv names the legacy host RPC endpoint environment variable.
-	EndpointEnv = hostsdk.EnvLegacyRPCEndpoint
-
 	// DefaultProject is used when a valid host context does not bind a specific project.
 	DefaultProject = "default"
 	// StandaloneProject is used when there is no host at all.
@@ -57,26 +49,14 @@ func (Standalone) Resolve(context.Context, string, string) (Identity, error) {
 	return Identity{ProjectID: StandaloneProject, Role: defaultRole}, nil
 }
 
-// EndpointFromEnv returns the configured Host RPC URL, preferring XSEC_HOST_RPC_URL over
-// XSEC_PLUGIN_HOST_RPC_ENDPOINT.
-func EndpointFromEnv() string {
-	if ep := strings.TrimSpace(os.Getenv(RPCURLEnv)); ep != "" {
-		return ep
-	}
-	return strings.TrimSpace(os.Getenv(EndpointEnv))
-}
-
 // Host resolves caller identity through Desktop's Host SDK v2 client.
 type Host struct {
 	client *hostsdk.Client
 }
 
 // NewHost validates a loopback Host RPC endpoint and constructs a Host resolver.
-func NewHost(endpoint string, _ func(string)) (*Host, error) {
-	client, err := hostsdk.New(hostsdk.Config{
-		Endpoint: endpoint,
-		Timeout:  defaultRPCTimeout,
-	})
+func NewHost(endpoint string) (*Host, error) {
+	client, err := hostsdk.New(endpoint, defaultRPCTimeout)
 	if err != nil {
 		return nil, err
 	}
@@ -88,7 +68,7 @@ func (h *Host) Resolve(ctx context.Context, handle, tool string) (Identity, erro
 	if strings.TrimSpace(handle) == "" {
 		return Identity{}, errors.New("the host did not send a context handle")
 	}
-	res, err := h.client.ContextResolve(ctx, handle, tool)
+	res, err := h.client.ResolveContext(ctx, handle, tool)
 	if err != nil {
 		return Identity{}, fmt.Errorf("host RPC: %w", err)
 	}

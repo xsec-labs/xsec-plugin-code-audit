@@ -1,3 +1,5 @@
+github.com/xsec-labs/xsec-plugins/sdk/go/hostsdk v0.0.0-20261230085553-31d7eaa5da2d h1:eLDBxqeAMflA717XTdk2E471WlwKAcs2QxRyu2BWw0U=
+github.com/xsec-labs/xsec-plugins/sdk/go/hostsdk v0.0.0-20261230085553-31d7eaa5da2d/go.mod h1:fORo9eXHU3H2Om4lLCMjAHsnZ3OjJGaP4l3qLjyQ4eg=
 golang.org/x/sys v0.49.0 h1:XbzkgYJHdqh/8m2Uu0W/dQv8nktxx4BFHp1M0gROTXA=
 golang.org/x/sys v0.49.0/go.mod h1:hNLxWAXmnKAxqDtdwIYC4bM9oQPEecfsnNMuSxOs3og=
 golang.org/x/text v0.43.0 h1:1QivrlhwAsnMOcqgOdl9my7s9OyZl8O5/UGUTJVXoWc=

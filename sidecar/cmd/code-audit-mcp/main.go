@@ -13,6 +13,7 @@ import (
 	"github.com/xsec-labs/xsec-plugin-code-audit/sidecar/internal/codeaudit/mcp"
 	"github.com/xsec-labs/xsec-plugin-code-audit/sidecar/internal/codeaudit/store"
 	"github.com/xsec-labs/xsec-plugin-code-audit/sidecar/internal/codeaudit/tools"
+	"github.com/xsec-labs/xsec-plugins/sdk/go/hostsdk"
 )
 
 func main() {
@@ -37,8 +38,8 @@ func run() error {
 	}
 	logf := func(format string, a ...any) { fmt.Fprintf(os.Stderr, "code-audit-mcp: "+format+"\n", a...) }
 	var resolver hostctx.Resolver = hostctx.Standalone{}
-	if ep := hostctx.EndpointFromEnv(); ep != "" {
-		h, err := hostctx.NewHost(ep, func(s string) { logf("%s", s) })
+	if endpoint, ok := hostsdk.EndpointFromEnv(); ok {
+		h, err := hostctx.NewHost(endpoint)
 		if err != nil {
 			return err
 		}

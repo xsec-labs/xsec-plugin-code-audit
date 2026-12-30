@@ -10,7 +10,8 @@ result as structured, validated records.
   openai/codex-security; no code is copied. See `THIRD_PARTY_NOTICES.md`.
 - **Sidecar** (Go, no cgo, no Node): an MCP server for the run, coverage ledger, findings, reports and exports. Its
   source is owned, maintained and built directly in this plugin repository under `sidecar/` (`sidecar/cmd/code-audit-mcp`,
-  `sidecar/internal/codeaudit`, `sidecar/pkg/hostsdk`), communicating with Desktop via Host SDK v2. It contains both
+  `sidecar/internal/codeaudit`). It calls Desktop through the shared Go client
+  [`xsec-plugins/sdk/go/hostsdk`](https://github.com/xsec-labs/xsec-plugins/tree/main/sdk/go/hostsdk). It contains both
   upstream validators ported to Go with the same messages; `testdata/golden/` holds ~4,300 cases recorded from the
   upstream Node validators, mirrored in `sidecar/internal/codeaudit/validate/testdata/golden` and verified by `go test ./...`.
 - **Source only**: v1 reads the target's source text and never builds, tests or runs it.
