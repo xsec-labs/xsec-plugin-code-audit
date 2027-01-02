@@ -27,7 +27,7 @@ func (c *Call) checkAll(ref store.RunRef) (map[string]any, bool, error) {
 	}
 	ledErrs := []string{}
 	if ledExists {
-		ledErrs = append(ledErrs, validate.ValidateLedger(led)...)
+		ledErrs = append(ledErrs, validate.ValidateLedger(led, c.Env.Store.Dir(ref))...)
 	} else {
 		ledErrs = append(ledErrs, "coverage-ledger.json does not exist: store it with code_audit_ledger_put")
 	}

@@ -10,7 +10,7 @@ import (
 	"github.com/xsec-labs/xsec-plugin-code-audit/sidecar/internal/codeaudit/jsonv"
 )
 
-// ReportSchemaJSON is the upstream report-schema.json (pinned commit c1c8a8c), embedded verbatim.
+// ReportSchemaJSON is the upstream report-schema.json (pinned commit ff8913c), embedded verbatim.
 //
 //go:embed report-schema.json
 var ReportSchemaJSON []byte
@@ -19,6 +19,8 @@ var ReportSchemaJSON []byte
 const (
 	findingsNestingDepth = 64
 	findingsArrayItems   = 1000
+	findingsObjectFields = 1000
+	maxSourceLine        = 2147483647
 	canonicalKeyBytes    = 1024 * 1024
 	uniqueSetBytes       = 5 * 1024 * 1024
 )
@@ -202,6 +204,20 @@ func findDiscriminator(schema *jsonv.Value) *discriminator {
 	return nil
 }
 
+// sharedDiscriminator returns the discriminator key every branch uses and the values the branches allow.
+func sharedDiscriminator(branches []*jsonv.Value) (string, []string, bool) {
+	key, allowed := "", []string{}
+	for i, br := range branches {
+		d := findDiscriminator(br)
+		if d == nil || (i > 0 && d.key != key) {
+			return "", nil, false
+		}
+		key = d.key
+		allowed = append(allowed, safeQuote(d.value))
+	}
+	return key, allowed, true
+}
+
 var patternCache sync.Map
 
 func compilePattern(p string) *regexp.Regexp {
@@ -242,6 +258,13 @@ func validateNode(value, schema *jsonv.Value, p string, errs *errList) {
 				}
 				if len(matching) == 1 {
 					errs.push(results[matching[0]]...)
+				} else if key, allowed, ok := sharedDiscriminator(one.A); len(matching) == 0 && ok {
+					// No branch claims this value, so name the shared discriminator instead of leaving only "matched 0".
+					if value.Has(key) {
+						errs.push(fmt.Sprintf("%s: invalid value %s (expected one of %s)", propertyPath(p, key), safeQuote(value.Get(key)), strings.Join(allowed, ", ")))
+					} else {
+						errs.push(fmt.Sprintf("%s: missing required field %s", p, quoteStr(key)))
+					}
 				}
 			}
 		}
@@ -349,7 +372,7 @@ func collectUnchecked(value, schema *jsonv.Value, p string) []string {
 	return e.items
 }
 
-// dataLimitErrors mirrors collectDataLimitErrors (nesting depth and array length).
+// dataLimitErrors mirrors collectDataLimitErrors (nesting depth, array length and object fields).
 func dataLimitErrors(value *jsonv.Value, location string) []string {
 	type frame struct {
 		v        *jsonv.Value
@@ -381,6 +404,9 @@ func dataLimitErrors(value *jsonv.Value, location string) []string {
 				}
 			}
 		} else {
+			if len(cur.v.Keys) > findingsObjectFields {
+				return []string{escapeUnsafe(fmt.Sprintf("%s: exceeds %d object fields", cur.location, findingsObjectFields))}
+			}
 			for i := len(cur.v.Keys) - 1; i >= 0; i-- {
 				k := cur.v.Keys[i]
 				c := cur.v.M[k]
@@ -431,8 +457,8 @@ func collectFindingSemanticErrors(findings *jsonv.Value) []string {
 				}
 				if entry.Has("line") {
 					l := entry.Get("line")
-					if !l.IsInteger() || l.N < 1 {
-						errs.push(fmt.Sprintf("%s.%s[%d].line: must be a positive integer", base, field, ei))
+					if !l.IsInteger() || l.N < 1 || l.N > maxSourceLine {
+						errs.push(fmt.Sprintf("%s.%s[%d].line: must be a positive integer no greater than %d", base, field, ei, maxSourceLine))
 					}
 				}
 				if entry.Has("file") && !IsSafeRelativeSourcePath(entry.Get("file")) {
@@ -573,7 +599,20 @@ func utf16Greater(a, b string) bool {
 	return len(ua) > len(ub)
 }
 
-// ValidateFindings mirrors validateDocument for findings.json.
+// unitReviewFindings is the upstream message for the findings.json of a unit review, an object that the six-phase
+// validators do not check.
+const unitReviewFindings = "$: this is a unit-review findings.json (an object); the validators check the files of a six-phase audit (findings.json is a top-level array)"
+
+func isUnitReviewFindings(v *jsonv.Value) bool {
+	if !v.IsObject() || !v.Get("findings").IsArray() {
+		return false
+	}
+	summary := v.Get("summary")
+	return summary.IsObject() && summary.Has("units")
+}
+
+// ValidateFindings mirrors validateDocument for findings.json without --repo: code_audit_findings_put checks the
+// cited files and lines against the audited source itself.
 func ValidateFindings(findings *jsonv.Value) ([]string, error) {
 	schema, err := Schema()
 	if err != nil {
@@ -581,6 +620,9 @@ func ValidateFindings(findings *jsonv.Value) ([]string, error) {
 	}
 	if lim := dataLimitErrors(findings, "$"); len(lim) > 0 {
 		return lim, nil
+	}
+	if isUnitReviewFindings(findings) {
+		return []string{unitReviewFindings}, nil
 	}
 	errs := &errList{items: collectUnchecked(findings, schema, "$")}
 	if errs.len() < MaxErrors {

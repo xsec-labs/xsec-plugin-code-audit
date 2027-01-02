@@ -1,8 +1,13 @@
 package validate
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"strings"
+	"syscall"
 
 	"github.com/xsec-labs/xsec-plugin-code-audit/sidecar/internal/codeaudit/jsonv"
 )
@@ -26,6 +31,7 @@ var ledgerRequiredFields = []string{
 var refFields = []string{"surface", "boundary", "subsystem", "attack_class"}
 
 var ledgerStatuses = set("planned", "not_applicable", "out_of_scope", "in_progress", "covered", "candidate", "blocked", "deferred")
+var assignedStatuses = set("in_progress", "covered", "candidate", "blocked")
 var attemptStatuses = set("covered", "candidate", "blocked")
 var attemptFields = []string{"wave", "status", "agent_id", "reviewed_paths", "local_checks", "result_fingerprints", "unresolved", "reassignment_reason"}
 var priorStatuses = set("new", "prior_confirmed_same_source", "prior_confirmed_changed_source", "prior_needs_validation",
@@ -146,7 +152,36 @@ func validateStringArray(v *jsonv.Value, location string, errs *errList, o strAr
 	}
 }
 
-func validateChecks(v *jsonv.Value, location string, errs *errList) {
+// artifactFileProblem returns "" when the artifact is a regular file below root (the directory of the ledger
+// file) with no symlink on the way, and the reason otherwise.
+func artifactFileProblem(artifact, root string) string {
+	label := "artifact file " + quoteStr(artifact)
+	if root == "" {
+		return label + " cannot be checked without the ledger directory"
+	}
+	segments := strings.Split(artifact, "/")
+	current := root
+	for i, segment := range segments {
+		current = filepath.Join(current, segment)
+		info, err := os.Lstat(current)
+		if err != nil {
+			if errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) {
+				return label + " does not exist in the ledger directory"
+			}
+			return label + " could not be checked"
+		}
+		// A Windows junction is ModeIrregular here and a symlink to the upstream validator.
+		if info.Mode()&(os.ModeSymlink|os.ModeIrregular) != 0 {
+			return label + " must not be or pass through a symlink"
+		}
+		if i == len(segments)-1 && !info.Mode().IsRegular() {
+			return label + " must be a regular file"
+		}
+	}
+	return ""
+}
+
+func validateChecks(v *jsonv.Value, location string, errs *errList, root string) {
 	if !v.IsArray() {
 		errs.push(location + ": expected array")
 		return
@@ -195,6 +230,10 @@ func validateChecks(v *jsonv.Value, location string, errs *errList) {
 					who = check.Get("agent_id").S
 				}
 				errs.push(fmt.Sprintf("%s.artifact: local check requires an artifact owned by agent %s", base, quoteStr(who)))
+			} else if errs.len() < MaxErrors {
+				if problem := artifactFileProblem(artifact.S, root); problem != "" {
+					errs.push(base + ".artifact: " + problem)
+				}
 			}
 		case !isSource && !isLocal && !isNullV(artifact) && !IsSafeRelativeSourcePath(artifact):
 			errs.push(base + ".artifact: expected null or a safe output-relative path")
@@ -318,6 +357,13 @@ func validateStateInvariants(unit *jsonv.Value, base string, errs *errList) {
 	if s := unit.Get("status"); s.IsString() {
 		status = s.S
 	}
+	if assignedStatuses[status] {
+		if class := unit.Get("canonical_refs").Get("attack_class"); class.IsString() && strings.HasPrefix(class.S, "ATTACK-CLASSES.md#") {
+			if o := unit.Get("ordinary_attack_class_block"); !o.IsString() || o.S != class.S {
+				errs.push(base + ".ordinary_attack_class_block: must match canonical_refs.attack_class for an assigned ordinary attack class")
+			}
+		}
+	}
 	if status != "candidate" {
 		requireEmptyArray(unit, "result_fingerprints", base, errs)
 	}
@@ -356,7 +402,7 @@ func validateStateInvariants(unit *jsonv.Value, base string, errs *errList) {
 	}
 }
 
-func validateAttempts(v, unit *jsonv.Value, base string, errs *errList) {
+func validateAttempts(v, unit *jsonv.Value, base string, errs *errList, root string) {
 	if !v.IsArray() {
 		errs.push(base + ".attempts: expected array")
 		return
@@ -365,6 +411,7 @@ func validateAttempts(v, unit *jsonv.Value, base string, errs *errList) {
 		errs.push(fmt.Sprintf("%s.attempts: exceeds %d entries", base, ledgerMaxListItems))
 	}
 	priorOwners := map[string]bool{}
+	priorCheckOwners := map[string]bool{}
 	priorArtifacts := map[string]bool{}
 	previousWave := 0.0
 	for index, attempt := range v.A {
@@ -402,11 +449,13 @@ func validateAttempts(v, unit *jsonv.Value, base string, errs *errList) {
 			errs.push(ab + ".agent_id: archived attempt requires a canonical lowercase agent ID")
 		} else if priorOwners[aid.S] {
 			errs.push(ab + ".agent_id: assignment owner must be fresh for each attempt")
+		} else if priorCheckOwners[aid.S] {
+			errs.push(ab + ".agent_id: prior verifier owner evidence must remain in its earlier attempt")
 		} else {
 			hasFreshOwner = true
 		}
 		validateStringArray(attempt.Get("reviewed_paths"), ab+".reviewed_paths", errs, strArrayOpts{allowEmpty: true, pathValue: true})
-		validateChecks(attempt.Get("local_checks"), ab+".local_checks", errs)
+		validateChecks(attempt.Get("local_checks"), ab+".local_checks", errs, root)
 		validateReviewedPathOwnership(attempt, ab, errs)
 		validateStringArray(attempt.Get("result_fingerprints"), ab+".result_fingerprints", errs, strArrayOpts{allowEmpty: true, fingerprint: true})
 		validateStringArray(attempt.Get("unresolved"), ab+".unresolved", errs, strArrayOpts{allowEmpty: true})
@@ -415,20 +464,34 @@ func validateAttempts(v, unit *jsonv.Value, base string, errs *errList) {
 		}
 		validateStateInvariants(attempt, ab, errs)
 		if lc := attempt.Get("local_checks"); lc.IsArray() {
+			var attemptArtifacts, checkOwners []string
 			for ci, check := range lc.A {
 				if !check.IsObject() {
 					continue
 				}
-				if c := check.Get("agent_id"); c.IsString() && priorOwners[c.S] {
+				owner := check.Get("agent_id")
+				if owner.IsString() && priorOwners[owner.S] {
 					errs.push(fmt.Sprintf("%s.local_checks[%d].agent_id: prior assignment owner evidence must remain in its earlier attempt", ab, ci))
+				} else if owner.IsString() && priorCheckOwners[owner.S] {
+					errs.push(fmt.Sprintf("%s.local_checks[%d].agent_id: prior verifier owner evidence must remain in its earlier attempt", ab, ci))
 				}
 				art := check.Get("artifact")
 				if art.IsString() && priorArtifacts[art.S] {
 					errs.push(fmt.Sprintf("%s.local_checks[%d].artifact: artifact from an earlier attempt cannot be reused", ab, ci))
 				}
-				if m := check.Get("method"); m.IsString() && m.S == "local" && art.IsString() {
-					priorArtifacts[art.S] = true
+				if IsSafeAgentID(owner) {
+					checkOwners = append(checkOwners, owner.S)
 				}
+				if m := check.Get("method"); m.IsString() && m.S == "local" && art.IsString() {
+					attemptArtifacts = append(attemptArtifacts, art.S)
+				}
+			}
+			// Registered after the loop so that the checks of one attempt can share an artifact and an owner.
+			for _, art := range attemptArtifacts {
+				priorArtifacts[art] = true
+			}
+			for _, owner := range checkOwners {
+				priorCheckOwners[owner] = true
 			}
 		}
 		if hasFreshOwner {
@@ -436,6 +499,8 @@ func validateAttempts(v, unit *jsonv.Value, base string, errs *errList) {
 		}
 	}
 	if ua := unit.Get("agent_id"); IsSafeAgentID(ua) && priorOwners[ua.S] {
+		errs.push(base + ".agent_id: current assignment owner must be fresh after reassignment")
+	} else if IsSafeAgentID(ua) && priorCheckOwners[ua.S] {
 		errs.push(base + ".agent_id: current assignment owner must be fresh after reassignment")
 	}
 	if lc := unit.Get("local_checks"); lc.IsArray() {
@@ -445,6 +510,8 @@ func validateAttempts(v, unit *jsonv.Value, base string, errs *errList) {
 			}
 			if c := check.Get("agent_id"); c.IsString() && priorOwners[c.S] {
 				errs.push(fmt.Sprintf("%s.local_checks[%d].agent_id: prior assignment owner evidence must remain in its archived attempt", base, i))
+			} else if c.IsString() && priorCheckOwners[c.S] {
+				errs.push(fmt.Sprintf("%s.local_checks[%d].agent_id: prior verifier owner evidence must remain in its archived attempt", base, i))
 			}
 			if art := check.Get("artifact"); art.IsString() && priorArtifacts[art.S] {
 				errs.push(fmt.Sprintf("%s.local_checks[%d].artifact: artifact from an archived attempt cannot be reused", base, i))
@@ -453,7 +520,7 @@ func validateAttempts(v, unit *jsonv.Value, base string, errs *errList) {
 	}
 }
 
-func collectUnitErrors(unit *jsonv.Value, index int) []string {
+func collectUnitErrors(unit *jsonv.Value, index int, root string) []string {
 	errs := &errList{}
 	base := fmt.Sprintf("$[%d]", index)
 	if !unit.IsObject() {
@@ -532,6 +599,15 @@ func collectUnitErrors(unit *jsonv.Value, index int) []string {
 			}
 		}
 	}
+	if o, exc := unit.Get("ordinary_attack_class_block"), unit.Get("excluded_blocks"); o.IsString() && exc.IsArray() {
+		for bi, entry := range exc.A {
+			if entry.IsObject() {
+				if b := entry.Get("block"); b.IsString() && b.S == o.S {
+					errs.push(fmt.Sprintf("%s.excluded_blocks[%d].block: block is also the ordinary attack-class block", base, bi))
+				}
+			}
+		}
+	}
 	if ps := unit.Get("prior_status"); !(ps.IsString() && priorStatuses[ps.S]) {
 		errs.push(fmt.Sprintf("%s.prior_status: invalid value %s", base, safeQuote(ps)))
 	}
@@ -545,9 +621,9 @@ func collectUnitErrors(unit *jsonv.Value, index int) []string {
 		errs.push(base + ".agent_id: expected null or a safe agent ID")
 	}
 
-	validateAttempts(unit.Get("attempts"), unit, base, errs)
+	validateAttempts(unit.Get("attempts"), unit, base, errs, root)
 	validateStringArray(unit.Get("reviewed_paths"), base+".reviewed_paths", errs, strArrayOpts{allowEmpty: true, pathValue: true})
-	validateChecks(unit.Get("local_checks"), base+".local_checks", errs)
+	validateChecks(unit.Get("local_checks"), base+".local_checks", errs, root)
 	validateReviewedPathOwnership(unit, base, errs)
 	validateStringArray(unit.Get("result_fingerprints"), base+".result_fingerprints", errs, strArrayOpts{allowEmpty: true, fingerprint: true})
 	validateStringArray(unit.Get("unresolved"), base+".unresolved", errs, strArrayOpts{allowEmpty: true})
@@ -605,8 +681,9 @@ func preflightDocument(root *jsonv.Value) []string {
 	return errs.items
 }
 
-// ValidateLedger mirrors validateDocument of validate-coverage-ledger.cjs.
-func ValidateLedger(ledger *jsonv.Value) []string {
+// ValidateLedger mirrors validateDocument of validate-coverage-ledger.cjs. root is the directory of the ledger
+// file, against which the artifacts of local checks are resolved; "" means there is none.
+func ValidateLedger(ledger *jsonv.Value, root string) []string {
 	errs := &errList{}
 	if !ledger.IsArray() {
 		errs.push("$: expected a top-level array")
@@ -636,7 +713,7 @@ func ValidateLedger(ledger *jsonv.Value) []string {
 		if errs.len() >= MaxErrors {
 			break
 		}
-		errs.push(collectUnitErrors(unit, index)...)
+		errs.push(collectUnitErrors(unit, index, root)...)
 		if errs.len() >= MaxErrors {
 			break
 		}
