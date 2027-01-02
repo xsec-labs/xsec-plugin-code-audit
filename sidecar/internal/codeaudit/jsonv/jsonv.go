@@ -400,6 +400,10 @@ func (p *parser) object(depth int) (*Value, error) {
 		if err != nil {
 			return nil, err
 		}
+		// The upstream validators refuse a document with a repeated key: one of the two values would be lost.
+		if v.Has(k) {
+			return nil, p.errf("duplicate object key %q", k)
+		}
 		p.skipWS()
 		if p.i >= len(p.s) || p.s[p.i] != ':' {
 			return nil, p.errf("expected :")

@@ -2,8 +2,10 @@
 
 ## cloudflare/security-audit-skill (MIT)
 
-`skills/security-audit/` is a verbatim copy of the `skills/security-audit/` directory of
-<https://github.com/cloudflare/security-audit-skill> at commit `c1c8a8c`. No file in it is modified; the
+`skills/security-audit/` holds verbatim copies of files from the `skills/security-audit/` directory of
+<https://github.com/cloudflare/security-audit-skill> at commit `ff8913c`: the ones the six-phase audit reads, and the
+two validators with what they load. The unit review, diff review, delegation and dependency-scan files and scripts are
+not included. No copied file is modified; the
 per-file SHA-256 digests are recorded in `skills/security-audit/UPSTREAM.json` and checked by
 `scripts/sync-upstream-skill.sh check`. Its licence is kept next to it in `skills/security-audit/LICENSE`:
 
@@ -29,7 +31,7 @@ per-file SHA-256 digests are recorded in `skills/security-audit/UPSTREAM.json` a
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
     SOFTWARE.
 
-The Go validators in `go/internal/mcpsidecar/codeaudit/validate` in xSecDesktop reimplement the rules of the skill's two Node validators
+The Go validators in `sidecar/internal/codeaudit/validate` reimplement the rules of the skill's two Node validators
 (`validate-findings.cjs`, `validate-coverage-ledger.cjs`) with the same messages. `testdata/golden/` holds
 outputs recorded by running the upstream validators, which the Go tests must reproduce exactly.
 

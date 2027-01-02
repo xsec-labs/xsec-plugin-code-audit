@@ -165,7 +165,7 @@ func ledgerPut() *Tool {
 				next.A = append(next.A, byID[id])
 			}
 			next.A = append(next.A, extra...)
-			if errs := validate.ValidateLedger(next); len(errs) > 0 {
+			if errs := validate.ValidateLedger(next, c.Env.Store.Dir(ref)); len(errs) > 0 {
 				return nil, errDetails("coverage ledger rejected; nothing was written", map[string]any{"errors": errs, "units_checked": len(next.A)})
 			}
 			if err := writeDoc(c, ref, store.FileLedger, next); err != nil {

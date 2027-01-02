@@ -80,5 +80,5 @@ func TestFindingsGolden(t *testing.T) {
 }
 
 func TestLedgerGolden(t *testing.T) {
-	runGolden(t, "ledger", ValidateLedger)
+	runGolden(t, "ledger", func(v *jsonv.Value) []string { return ValidateLedger(v, "") })
 }
